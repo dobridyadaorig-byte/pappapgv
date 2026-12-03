@@ -1,0 +1,43 @@
+name: Build plugin
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Unzip source
+        run: |
+          ls -la
+          ZIP=$(ls *.zip | head -n 1)
+          echo "Using $ZIP"
+          unzip -q "$ZIP" -d build-src
+
+      - name: Fix DamageCause
+        run: |
+          F=$(find build-src -name MaceListener.java | head -n 1)
+          sed -i 's/DamageCause\.ATTACK\b/DamageCause.ENTITY_ATTACK/' "$F"
+          grep -n "DamageCause" "$F" | head
+
+      - name: Build with Maven
+        run: |
+          POM=$(find build-src -name pom.xml | head -n 1)
+          mvn -B -f "$POM" package
+
+      - name: Upload jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: GodMaceEvolution
+          path: build-src/**/target/GodMaceEvolution-*.jar
